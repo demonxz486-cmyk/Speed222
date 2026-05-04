@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TurboRace Pro</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        body { background: #020617; color: #f8fafc; font-family: 'Inter', sans-serif; overflow: hidden; }
+        .font-racing { font-family: 'Orbitron', sans-serif; }
+        .road { 
+            background: 
+                linear-gradient(90deg, #1e293b 0%, #1e293b 100%),
+                repeating-linear-gradient(90deg, transparent 0, transparent 40px, #ffffff20 40px, #ffffff20 80px);
+            background-size: 100% 100%, 200% 100%;
+            animation: moveRoad 1s linear infinite paused;
+        }
+        .road.active { animation-play-state: running; }
+        @keyframes moveRoad { from { background-position: 0 0, 0 0; } to { background-position: 0 0, -80px 0; } }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+        .car-move { transition: left 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .btn-press:active { transform: scale(0.95); }
+        .pulse-red { animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+
+<div id="app" class="flex-1 flex flex-col p-5 overflow-hidden relative">
+    
+    <!-- Background Decor -->
+    <div class="absolute top-0 left-0 w-full h-full opacity-10 pointer-events-none">
+        <div class="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-blue-500 rounded-full blur-[120px]"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-purple-500 rounded-full blur-[120px]"></div>
+    </div>
+
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-8 z-10">
+        <div class="flex flex-col">
+            <div class="flex items-center gap-2">
+                <i data-lucide="zap" class="text-blue-400 fill-blue-400 w-5 h-5"></i>
+                <span class="font-racing text-xl font-black italic tracking-wider">TURBO RACE</span>
+            </div>
+            <span id="player-tag" class="text-[10px] text-slate-500 font-mono">ID: 000000</span>
+        </div>
+        <div class="flex flex-col items-end">
+            <div id="user-name" class="font-bold text-sm">Гость</div>
+            <div class="text-[10px] text-green-400 flex items-center gap-1">
+                <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span> ONLINE
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="view-menu" class="space-y-6 z-10">
+        <div class="glass p-8 rounded-[40px] text-center shadow-2xl">
+            <div class="w-24 h-24 bg-gradient-to-br from-blue-600 to-purple-600 rounded-full mx-auto mb-6 flex items-center justify-center shadow-lg">
+                <i data-lucide="flag" class="w-10 h-10 text-white"></i>
+            </div>
+            <h2 class="text-2xl font-black mb-2 font-racing">ГОТОВ К СТАРТУ?</h2>
+            <p class="text-slate-400 text-xs mb-8 uppercase tracking-widest">Выберите режим игры</p>
+            
+            <button onclick="createRoom()" class="btn-press w-full bg-white text-black font-black py-5 rounded-3xl mb-4 flex items-center justify-center gap-3 transition-all hover:bg-slate-200 shadow-xl">
+                <i data-lucide="plus"></i> СОЗДАТЬ КОМНАТУ
+            </button>
+            
+            <div class="relative flex gap-2">
+                <input id="join-code" type="text" placeholder="КОД" class="w-1/3 bg-slate-900 border border-slate-700 rounded-2xl py-4 px-3 text-center font-mono font-bold uppercase outline-none focus:border-blue-500">
+                <button onclick="joinRoom()" class="btn-press flex-1 bg-slate-800 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 border border-slate-700">
+                    <i data-lucide="users"></i> ВОЙТИ
+                </button>
+            </div>
+        </div>
+
+        <div class="flex justify-around items-center glass p-4 rounded-3xl">
+            <div class="flex flex-col items-center">
+                <span class="text-[10px] text-slate-500">МАШИНА</span>
+                <select id="car-select" class="bg-transparent font-bold outline-none">
+                    <option value="🏎️">🏎️ Supercar</option>
+                    <option value="🏎">🏎 F1 Racer</option>
+                    <option value="🚗">🚗 Sedan</option>
+                    <option value="🚜">🚜 Tractor</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lobby -->
+    <div id="view-lobby" class="hidden z-10 space-y-4">
+        <div class="glass p-6 rounded-[32px]">
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <span class="text-[10px] text-slate-500 block">КОД КОМНАТЫ</span>
+                    <span id="room-id-display" class="font-racing text-2xl text-blue-400 tracking-tighter italic">---</span>
+                </div>
+                <div id="lobby-status" class="px-3 py-1 bg-blue-500/10 text-blue-400 text-[10px] rounded-full border border-blue-500/20 font-bold">
+                    ОЖИДАНИЕ ПЛЕЕРОВ
+                </div>
+            </div>
+
+            <div id="player-list" class="space-y-2 mb-8">
+                <!-- Players -->
+            </div>
+
+            <button id="start-btn" onclick="startGame()" class="hidden btn-press w-full bg-blue-600 py-5 rounded-2xl font-black italic shadow-lg shadow-blue-500/20">
+                НАЧАТЬ ГОНКУ!
+            </button>
+            <div id="wait-msg" class="text-center py-4 text-slate-500 text-xs animate-pulse">Ожидание начала заезда хостом...</div>
+        </div>
+    </div>
+
+    <!-- Race View -->
+    <div id="view-race" class="hidden flex-1 flex flex-col z-10">
+        <div id="countdown-overlay" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm rounded-[40px]">
+            <span id="countdown-text" class="font-racing text-8xl font-black italic text-white drop-shadow-2xl">3</span>
+        </div>
+
+        <div class="flex-1 road active rounded-[40px] relative overflow-hidden border border-slate-700/50 flex flex-col justify-around p-4">
+            <div id="race-lanes" class="h-full flex flex-col justify-around relative">
+                <!-- Lanes -->
+            </div>
+            <!-- Finish Line -->
+            <div class="absolute right-4 top-0 bottom-0 w-2 bg-gradient-to-b from-transparent via-white/50 to-transparent flex flex-col justify-around">
+               <div class="w-full h-4 bg-white/20"></div>
+               <div class="w-full h-4 bg-white/20"></div>
+               <div class="w-full h-4 bg-white/20"></div>
+            </div>
+        </div>
+        
+        <div class="py-8 flex flex-col items-center">
+            <button 
+                id="gas-btn"
+                onmousedown="pushGas()" 
+                ontouchstart="pushGas()" 
+                class="btn-press w-32 h-32 bg-red-600 rounded-full border-[10px] border-red-800 shadow-[0_0_40px_rgba(220,38,38,0.4)] flex items-center justify-center"
+            >
+                <span class="font-racing font-black italic text-3xl text-white">GAS</span>
+            </button>
+            <p class="mt-4 text-[10px] tracking-[0.3em] text-slate-500 uppercase">Жми быстро, чтобы победить</p>
+        </div>
+    </div>
+
+    <!-- Win Modal -->
+    <div id="winner-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/95 flex items-center justify-center p-6">
+        <div class="glass p-10 rounded-[40px] w-full text-center border-blue-500/30">
+            <div class="mb-6 inline-flex p-5 bg-yellow-500/20 rounded-full">
+                <i data-lucide="trophy" class="w-16 h-16 text-yellow-500"></i>
+            </div>
+            <h2 class="text-4xl font-racing font-black mb-2 italic">ФИНИШ!</h2>
+            <div id="winner-name" class="text-xl text-blue-400 font-bold mb-8 tracking-wide uppercase">--- Победил!</div>
+            <button onclick="location.reload()" class="w-full bg-white text-black font-bold py-4 rounded-2xl">ВЕРНУТЬСЯ В МЕНЮ</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+    
+    const userId = tg.initDataUnsafe.user?.id || Math.floor(Math.random() * 100000);
+    const username = tg.initDataUnsafe.user?.first_name || "Pilot_" + userId.toString().slice(-3);
+    
+    let currentRoomId = null;
+    let isHost = false;
+    let myProgress = 0;
+    let gameInterval = null;
+    let raceStarted = false;
+
+    document.getElementById('user-name').innerText = username;
+    document.getElementById('player-tag').innerText = `ID: ${userId}`;
+    lucide.createIcons();
+
+    function switchView(viewId) {
+        ['view-menu', 'view-lobby', 'view-race'].forEach(id => {
+            document.getElementById(id).classList.add('hidden');
+        });
+        document.getElementById(viewId).classList.remove('hidden');
+    }
+
+    async function createRoom() {
+        const car = document.getElementById('car-select').value;
+        const res = await fetch('/api/rooms/create', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ userId, username, carEmoji: car })
+        });
+        const data = await res.json();
+        currentRoomId = data.id;
+        isHost = true;
+        initLobby(data);
+    }
+
+    async function joinRoom() {
+        const code = document.getElementById('join-code').value.toUpperCase();
+        const car = document.getElementById('car-select').value;
+        if(!code) return;
+        const res = await fetch('/api/rooms/join', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ userId, username, roomId: code, carEmoji: car })
+        });
+        if(res.ok) {
+            const data = await res.json();
+            currentRoomId = data.id;
+            isHost = false;
+            initLobby(data);
+        } else {
+            tg.showAlert("Упс! Комната не найдена или уже занята.");
+        }
+    }
+
+    function initLobby(room) {
+        switchView('view-lobby');
+        document.getElementById('room-id-display').innerText = room.id;
+        updateLobbyUI(room);
+        
+        gameInterval = setInterval(async () => {
+            const res = await fetch(`/api/rooms/${currentRoomId}`);
+            const data = await res.json();
+            updateLobbyUI(data);
+            if(data.status === 'countdown') {
+                startCountdown(data);
+            }
+        }, 1500);
+    }
+
+    function updateLobbyUI(room) {
+        const list = document.getElementById('player-list');
+        list.innerHTML = room.players.map(p => `
+            <div class="flex items-center justify-between glass p-4 rounded-2xl">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-xl shadow-inner">
+                        ${p.car}
+                    </div>
+                    <div class="flex flex-col">
+                        <span class="text-sm font-bold">${p.name} ${p.id === userId ? '<span class="text-blue-400 text-[10px]">(Вы)</span>' : ''}</span>
+                        <span class="text-[9px] text-slate-500 uppercase tracking-tighter">${p.id === room.host ? 'ХОСТ КОМНАТЫ' : 'ГОНЩИК'}</span>
+                    </div>
+                </div>
+                ${p.id === room.host ? '<i data-lucide="crown" class="w-4 h-4 text-yellow-500"></i>' : ''}
+            </div>
+        `).join('');
+        lucide.createIcons();
+
+        if(isHost) {
+            document.getElementById('start-btn').classList.remove('hidden');
+            document.getElementById('wait-msg').classList.add('hidden');
+        }
+    }
+
+    async function startGame() {
+        await fetch('/api/rooms/start', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ roomId: currentRoomId, userId })
+        });
+    }
+
+    function startCountdown(room) {
+        clearInterval(gameInterval);
+        switchView('view-race');
+        const overlay = document.getElementById('countdown-overlay');
+        const text = document.getElementById('countdown-text');
+        overlay.classList.remove('hidden');
+        
+        let count = 3;
+        const cd = setInterval(() => {
+            count--;
+            if(count <= 0) {
+                text.innerText = "GO!";
+                text.classList.add('text-green-400');
+                setTimeout(() => {
+                    overlay.classList.add('hidden');
+                    raceStarted = true;
+                    initRaceSync();
+                }, 500);
+                clearInterval(cd);
+            } else {
+                text.innerText = count;
+                tg.HapticFeedback.impactOccurred('medium');
+            }
+        }, 1000);
+
+        // Render Tracks
+        const lanes = document.getElementById('race-lanes');
+        lanes.innerHTML = room.players.map(p => `
+            <div class="relative h-16 w-full border-b border-slate-700/20">
+                <div id="car-${p.id}" class="car-move absolute left-0 top-1/2 -translate-y-1/2 flex flex-col items-center">
+                    <div class="text-[8px] font-bold text-white mb-1 px-2 bg-black/50 rounded">${p.name}</div>
+                    <div class="text-3xl">${p.car}</div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function initRaceSync() {
+        gameInterval = setInterval(async () => {
+            const res = await fetch(`/api/rooms/update`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ roomId: currentRoomId, userId, progress: myProgress })
+            });
+            const data = await res.json();
+            
+            data.players.forEach(p => {
+                const car = document.getElementById(`car-${p.id}`);
+                if(car) car.style.left = `calc(${p.progress}% - 40px)`;
+            });
+
+            if(data.status === 'finished') {
+                clearInterval(gameInterval);
+                raceStarted = false;
+                document.getElementById('winner-modal').classList.remove('hidden');
+                document.getElementById('winner-name').innerText = `${data.winner} ПОБЕДИЛ!`;
+                tg.HapticFeedback.notificationOccurred('success');
+            }
+        }, 200);
+    }
+
+    function pushGas() {
+        if(raceStarted && myProgress < 100) {
+            myProgress += 2.5;
+            tg.HapticFeedback.impactOccurred('light');
+        }
+    }
+</script>
+</body>
+</html>
